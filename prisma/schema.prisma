@@ -1,0 +1,359 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [pgcrypto, vector]
+}
+
+model Organization {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  members           OrgMember[]
+  founderProfile    FounderProfile?
+  brandAssets       BrandAsset[]
+  experienceMemory  ExperienceMemory[]
+  chatMessages      ChatMessage[]
+  leads             Lead[]
+  campaigns         Campaign[]
+  generations       Generation[]
+  approvals         Approval[]
+  routines          Routine[]
+  reminders         Reminder[]
+  userChannels      UserChannel[]
+  onboardingVersions OnboardingVersion[]
+  integrationSettings IntegrationSettings?
+  channelSettings   ChannelSettings?
+  whatsappTemplates WhatsAppTemplate[]
+
+  @@map("organizations")
+}
+
+model OrgMember {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      String   @default("member")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+  @@map("org_members")
+}
+
+model FounderProfile {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId               String   @unique @map("org_id") @db.Uuid
+  role                String?
+  workHours           String?  @map("work_hours")
+  reminderStrictness  String?  @map("reminder_strictness")
+  priorities          String[]
+  languagePreference  String?  @default("en") @map("language_preference")
+  businessOneLiner    String?  @map("business_one_liner")
+  businessDescription String?  @map("business_description")
+  differentiation     String?
+  mission             String?
+  whatsappNumber      String?  @map("whatsapp_number")
+  demoSteps           String?  @map("demo_steps")
+  deploymentTime      String?  @map("deployment_time")
+  paymentMethods      String[] @map("payment_methods")
+  supportPolicy       String?  @map("support_policy")
+  idealPartners       String?  @map("ideal_partners")
+  partnerOffer        String?  @map("partner_offer")
+  threeYearGoal       String?  @map("three_year_goal")
+  memoryVault         String?  @map("memory_vault")
+  mainSiteUrl         String?  @default("https://jambisystems.com") @map("main_site_url")
+  bookDemoUrl         String?  @map("book_demo_url")
+  onboardingCompleted Boolean  @default(false) @map("onboarding_completed")
+  understandingApproved Boolean @default(false) @map("understanding_approved")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@map("founder_profiles")
+}
+
+model Product {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  founderProfileId String  @map("founder_profile_id") @db.Uuid
+  name            String
+  targetUser      String?  @map("target_user")
+  problems        String[]
+  features        String[]
+  priceRange      String?  @map("price_range")
+  doNotPromise    String[] @map("do_not_promise")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  founderProfile FounderProfile @relation(fields: [founderProfileId], references: [id], onDelete: Cascade)
+
+  @@map("products")
+}
+
+model OnboardingVersion {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  version   Int
+  data      Json
+  createdAt DateTime @default(now()) @map("created_at")
+  createdBy String   @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("onboarding_versions")
+}
+
+model BrandAsset {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  type      String
+  title     String
+  content   String
+  tags      String[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  createdBy String   @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("brand_assets")
+}
+
+model ExperienceMemory {
+  id        String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId     String                 @map("org_id") @db.Uuid
+  content   String
+  embedding Unsupported("vector(1536)")?
+  metadata  Json?
+  createdAt DateTime               @default(now()) @map("created_at")
+  createdBy String                 @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("experience_memory")
+}
+
+model ChatMessage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  sender    String
+  channel   String   @default("dashboard")
+  content   String
+  metadata  Json?
+  actions   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  createdBy String?  @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("chat_messages")
+}
+
+model Lead {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  name        String
+  phone       String?
+  email       String?
+  company     String?
+  source      String?
+  stage       String   @default("new")
+  notes       String?
+  nextAction  String?  @map("next_action")
+  nextActionAt DateTime? @map("next_action_at")
+  lastContact DateTime? @map("last_contact")
+  tags        String[]
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdBy   String   @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("leads")
+}
+
+model Campaign {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  name        String
+  description String?
+  status      String   @default("draft")
+  postedLink  String?  @map("posted_link")
+  assets      Json?
+  generations String[] @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdBy   String   @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("campaigns")
+}
+
+model Generation {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId      String   @map("org_id") @db.Uuid
+  type       String
+  prompt     String?
+  output     Json
+  provider   String?
+  model      String?
+  approved   Boolean  @default(false)
+  campaignId String?  @map("campaign_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+  createdBy  String   @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("generations")
+}
+
+model Approval {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId      String    @map("org_id") @db.Uuid
+  type       String
+  payload    Json
+  status     String    @default("pending")
+  channel    String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  approvedAt DateTime? @map("approved_at")
+  approvedBy String?   @map("approved_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("approvals")
+}
+
+model Routine {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  type        String
+  enabled     Boolean  @default(true)
+  config      Json
+  lastRunAt   DateTime? @map("last_run_at")
+  nextRunAt   DateTime? @map("next_run_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, type])
+  @@map("routines")
+}
+
+model Reminder {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  title       String
+  description String?
+  dueAt       DateTime? @map("due_at")
+  status      String    @default("pending")
+  priority    String    @default("medium")
+  source      String    @default("manual")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  createdBy   String    @map("created_by") @db.Uuid
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("reminders")
+}
+
+model UserChannel {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId           String   @map("org_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  channel         String
+  externalId      String   @map("external_id")
+  metadata        Json?
+  linkedAt        DateTime @default(now()) @map("linked_at")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, channel, externalId])
+  @@map("user_channels")
+}
+
+model IntegrationSettings {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId           String   @unique @map("org_id") @db.Uuid
+  providerStrategy String  @default("auto") @map("provider_strategy")
+  openaiKeyEnc    String?  @map("openai_key_enc")
+  anthropicKeyEnc String?  @map("anthropic_key_enc")
+  localLlmUrl     String?  @map("local_llm_url")
+  localLlmKeyEnc  String?  @map("local_llm_key_enc")
+  selectedModel   String?  @map("selected_model")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("integration_settings")
+}
+
+model ChannelSettings {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId                 String   @unique @map("org_id") @db.Uuid
+  telegramBotTokenEnc   String?  @map("telegram_bot_token_enc")
+  telegramWebhookSecret String?  @map("telegram_webhook_secret")
+  whatsappEnabled       Boolean  @default(false) @map("whatsapp_enabled")
+  whatsappPhoneNumberId String?  @map("whatsapp_phone_number_id")
+  whatsappWabaId        String?  @map("whatsapp_waba_id")
+  whatsappVerifyToken   String?  @map("whatsapp_verify_token")
+  whatsappAppSecretEnc  String?  @map("whatsapp_app_secret_enc")
+  facebookPageId        String?  @map("facebook_page_id")
+  facebookPageTokenEnc  String?  @map("facebook_page_token_enc")
+  facebookConnected     Boolean  @default(false) @map("facebook_connected")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("channel_settings")
+}
+
+model WhatsAppTemplate {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId        String   @map("org_id") @db.Uuid
+  name         String
+  language     String   @default("en")
+  placeholders String[]
+  category     String?
+  status       String   @default("active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, name])
+  @@map("whatsapp_templates")
+}
+
+model ImageTemplate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orgId       String   @map("org_id") @db.Uuid
+  name        String
+  headline    String?
+  bullets     String[]
+  cta         String?
+  productName String?  @map("product_name")
+  footer      String?
+  storagePath String?  @map("storage_path")
+  previewUrl  String?  @map("preview_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdBy   String   @map("created_by") @db.Uuid
+
+  @@map("image_templates")
+}
